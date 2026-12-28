@@ -1,7 +1,7 @@
 [project]
 name = "pokemon-card-merger"
 version = "0.1.0"
-description = "Add your description here"
+description = "Review paired card photographs, recognize names offline and export side-by-side PNGs."
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [

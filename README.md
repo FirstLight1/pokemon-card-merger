@@ -1,47 +1,51 @@
 # Pokémon Card Merger
 
-## Windows download
+Turn a folder of front and back photographs into named, side-by-side PNGs. The Windows app suggests a name from each front photo. Review the pairs, correct any mistakes and export the ones you want.
 
-Download `PokemonCardMerger.exe` from [GitHub Releases](https://github.com/FirstLight1/pokemon-card-merger/releases/latest) and double-click it. No Python installation is required. The first launch may take a moment while bundled libraries are extracted. The executable is unsigned, so Windows may display a SmartScreen warning.
+[Download for Windows](https://github.com/FirstLight1/pokemon-card-merger/releases/latest) · [Watch the review steps](docs/images/review.mp4) · [View the exported PNG](docs/images/Daybreak_01.png)
 
-The executable includes the card detector (`findCard.pt`) and reference-hash database; the unused name/number detector and OCR models are not bundled. Diagnostic logs are saved to `%LOCALAPPDATA%\PokemonCardMerger\app.log`.
+![A manually named demo card in the review workspace, ready to export](docs/images/review.png)
 
-### Build the Windows executable
+*The walkthrough uses a fictional card and manual naming. It shows review and export, without testing the recognition model.*
 
-On Windows, install dependencies with `uv sync`, then run:
+## First batch
 
-```sh
-uv run --with pyinstaller pyinstaller --clean --noconfirm pokemon-card-merger.spec
+> [!IMPORTANT]
+> **Delete input photos after successful export** is checked by default. It permanently deletes eligible originals. Start with copies and uncheck it to keep your photographs.
+
+1. Download `PokemonCardMerger.exe` from [Releases](https://github.com/FirstLight1/pokemon-card-merger/releases). Compare `Get-FileHash .\PokemonCardMerger.exe -Algorithm SHA256` with the release's `SHA256SUMS.txt`. The executable is unsigned, so Windows may show a SmartScreen warning. No separate Python or GPU installation is required.
+2. Put photos in numeric order, alternating front and back. For example, `01.jpg` and `02.jpg` form the first pair, followed by `03.jpg` and `04.jpg`. Supported formats include JPEG, PNG, WebP, BMP and TIFF.
+3. Choose that folder. Complete readable pairs with recognized names can be confirmed automatically. Look through the queue, particularly after a missing photo. Swap sides, replace a back, skip a pair or edit the name and confirm again.
+4. Choose a **different output folder**, check the deletion option and export. Inspect the results before closing. Review progress only lasts for this session.
+
+Exports use full-resolution, orientation-corrected images aligned at the top. Shorter sides get white padding. Names preserve Japanese characters. An existing `Daybreak_01.png` results in `Daybreak_01_1.png`. Failed or skipped pairs and replacement photos outside the input folder are retained.
+
+## How names are suggested
+
+```mermaid
+flowchart LR
+    A[Ordered photos] --> B[Front and back pairs]
+    B --> C[YOLO front crop]
+    C --> D[Local image hash lookup]
+    D --> E[Review or rename]
+    B --> E
+    E --> F[Full resolution PNG]
 ```
 
-The standalone executable is written to `dist/PokemonCardMerger.exe`. Use a CPU-only PyTorch installation to avoid bundling unnecessary CUDA libraries. To check the packaged UI, detector inference, and reference matching, run `PokemonCardMerger.exe --smoke-test report.json` and inspect the report.
+The [detector](recognize_image.py) uses `findCard.pt`. The [worker](recognition_backend.py) caches the reference hashes supplied by [TCG Card Recognizer](https://github.com/FirstLight1/tcg-card-recognizer). The nearest candidate can be wrong, especially for similar printings. If recognition is unavailable, enter a name manually. Export uses the displayed name. For packaged app errors check `%LOCALAPPDATA%\PokemonCardMerger\app.log`.
 
-The build excludes unused dataframe, plotting, and training-only geometry libraries, and removes duplicate root DLL copies when the identical library is already bundled in its package directory. Recognition still uses the original PyTorch detector; no model conversion or accuracy changes are involved.
+## Development
 
-## Desktop UI
-
-Launch the PySide6 review workspace with [uv](https://docs.astral.sh/uv/):
+Use Git, Python 3.12 and [uv](https://docs.astral.sh/uv/).
 
 ```sh
+git clone https://github.com/FirstLight1/pokemon-card-merger.git
+cd pokemon-card-merger
+uv sync --locked
 uv run ui.py
+uv run python -m unittest discover -s tests -v
 ```
 
-Install the project dependencies with `uv sync`. Recognition models are loaded in a background worker when photos are imported, keeping the window responsive.
+On headless Linux set `QT_QPA_PLATFORM=offscreen` for tests. The UI tests use fixtures. A release still needs a packaged detector smoke test.
 
-The window and Windows taskbar use `assets/app-icon.ico`, with sizes from 16 to 256 pixels. Editable artwork is in `assets/app-icon.svg`, with a PNG preview in `assets/app-icon.png`. Keep the `assets` folder beside `ui.py` when distributing the app.
-
-1. Choose a folder containing JPG, PNG, WebP, BMP, or TIFF photos. Files are sorted by filename with numbers in numeric order, then grouped into consecutive front/back pairs.
-2. Card names are recognized from the front photos automatically. Complete, readable, recognized pairs are confirmed automatically. You can edit any card name to override recognition, then confirm the pair again. If recognition fails, enter the name and confirm that pair. You can also swap sides, replace a missing back, or skip pairs. Swapping sides recognizes the new front again.
-3. Choose a separate output folder and export confirmed pairs as side-by-side PNGs. If a filename already exists, an index is added (`Pikachu_1.png`, `Pikachu_2.png`, etc.). Existing files are never overwritten. **Delete input photos after successful export** is enabled by default: successfully exported originals in the input folder are permanently deleted. Uncheck it to keep originals. Failed/skipped pairs and replacement photos outside the input folder are kept; deletion problems are reported without removing the saved export.
-
-Exports use full-resolution, orientation-corrected photographs, aligned at the top with white padding if their heights differ. Preview images are reduced in size only for display. Filenames follow `{card_name}.png`, preserving Japanese characters.
-
-Recognition uses `recognize_image.py`; failures (including unavailable models) fall back to manual naming. Export uses the displayed name without running recognition again. Review state lasts for the current session.
-
-The progress bar animates while recognition models and card hashes load, then tracks completed pairs. Reference hashes are cached in memory and reused across photos and folder imports until the app closes.
-
-Run the UI checks after installing PySide6:
-
-```sh
-QT_QPA_PLATFORM=offscreen python -m unittest discover -s tests -v
-```
+[Windows packaging](docs/build.md) · [Release history](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Report a security issue](SECURITY.md)
